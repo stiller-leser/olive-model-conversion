@@ -2,3 +2,4 @@ envs/.env.sh
 ansible/ssh_keys/*
 *.tfstate*
 .terraform.lock.hcl
+.terraform/
