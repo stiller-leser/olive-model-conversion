@@ -1,0 +1,27 @@
+---
+# Shared model conversion playbook
+# This playbook expects 'converter_server' to exist in inventory
+
+- name: Setup and run model conversion
+  hosts: converter_server
+  gather_facts: true
+  vars:
+    model_name: "{{ lookup('env', 'MODEL_NAME') | default('Qwen/Qwen2.5-7B-Instruct', true) }}"
+    output_name: "{{ lookup('env', 'OUTPUT_NAME') | default('converted_model', true) }}"
+    hf_token: "{{ lookup('env', 'HF_TOKEN') }}"
+    precision: "{{ lookup('env', 'PRECISION') | default('int4', true) }}"
+    aggressive_cleanup: "{{ lookup('env', 'AGGRESSIVE_CLEANUP') | default('true', true) }}"
+    
+  tasks:
+    - name: Run conversion tasks
+      include_tasks: tasks/convert-model.yml
+
+- name: Download converted model
+  hosts: localhost
+  gather_facts: false
+  vars:
+    output_name: "{{ lookup('env', 'OUTPUT_NAME') | default('converted_model', true) }}"
+    
+  tasks:
+    - name: Run download tasks
+      include_tasks: tasks/download-model.yml

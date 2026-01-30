@@ -1,0 +1,126 @@
+---
+# tasks/convert-model.yml
+# Model conversion tasks (runs on remote server)
+- name: Update apt cache
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Install required packages
+  apt:
+    name:
+      - podman
+      - python3-pip
+      - zip
+      - unzip
+    state: present
+
+- name: Install Podman collection dependencies
+  pip:
+    name:
+      - podman
+    state: present
+
+- name: Create working directory
+  file:
+    path: /root/model-converter
+    state: directory
+    mode: '0755'
+
+- name: Copy Dockerfile to server
+  copy:
+    src: ../modelConversion/Dockerfile
+    dest: /root/model-converter/Dockerfile
+    mode: '0644'
+
+- name: Copy conversion script to server
+  copy:
+    src: ../modelConversion/convert_model.sh
+    dest: /root/model-converter/convert_model.sh
+    mode: '0755'
+
+- name: Check if Podman image already exists
+  shell: podman images | grep qnn-converter || true
+  register: image_check
+  changed_when: false
+
+- name: Build Podman image (using shell command to avoid hang)
+  shell: |
+    podman build \
+      --format docker \
+      --log-level=info \
+      --force-rm \
+      -t qnn-converter \
+      -f /root/model-converter/Dockerfile \
+      /root/model-converter
+  args:
+    chdir: /root/model-converter
+  when: "'qnn-converter' not in image_check.stdout"
+  async: 3600  # 1 hour timeout
+  poll: 15     # Check status every 15 seconds
+  register: build_result
+
+- name: Display build output
+  debug:
+    var: job_result.stdout_lines
+  when: "'qnn-converter' not in image_check.stdout and job_result.stdout_lines is defined"
+
+- name: Display build status
+  debug:
+    msg: "{{ 'Using existing Podman image' if 'qnn-converter' in image_check.stdout else 'Podman image built successfully' }}"
+
+- name: Run model conversion
+  containers.podman.podman_container:
+    name: model-converter-run
+    image: qnn-converter
+    state: started
+    recreate: yes
+    privileged: yes
+    volumes:
+      - "/root/model-converter:/workspace:z"
+    env:
+      MODEL_NAME: "{{ model_name }}"
+      OUTPUT_NAME: "{{ output_name }}"
+      CACHE_DIR: "model-cache"
+      HF_TOKEN: "{{ hf_token }}"
+      PRECISION: "{{ precision }}"
+      AGGRESSIVE_CLEANUP: "{{ aggressive_cleanup }}"
+      CREATE_INFERENCE_TEMPLATE: "true"
+    detach: no
+    rm: yes
+  register: conversion_result
+  async: 7200  # 2 hour timeout for conversion
+  poll: 30
+
+- name: Display conversion output
+  debug:
+    var: conversion_job
+
+- name: Check if conversion was successful
+  stat:
+    path: "/root/model-converter/{{ output_name }}"
+  register: output_check
+
+- name: Fail if output doesn't exist
+  fail:
+    msg: "Conversion failed - output directory not found"
+  when: not output_check.stat.exists
+
+- name: Compress converted model
+  archive:
+    path: "/root/model-converter/{{ output_name }}"
+    dest: "/root/model-converter/{{ output_name }}.tar.gz"
+    format: gz
+
+- name: Get compressed file size
+  stat:
+    path: "/root/model-converter/{{ output_name }}.tar.gz"
+  register: archive_stat
+
+- name: Display completion message
+  debug:
+    msg:
+      - "Conversion completed successfully!"
+      - "Model: {{ model_name }}"
+      - "Output: {{ output_name }}.tar.gz"
+      - "Size: {{ (archive_stat.stat.size / 1024 / 1024 / 1024) | round(2) }} GB"

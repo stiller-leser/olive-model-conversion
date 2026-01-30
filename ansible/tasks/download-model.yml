@@ -1,0 +1,28 @@
+---
+# tasks/download-model.yml
+# Download converted model tasks (runs on localhost)
+
+- name: Create downloads directory
+  file:
+    path: ./downloads
+    state: directory
+
+- name: Download model
+  synchronize:
+    src: "root@{{ hostvars['converter_server']['ansible_host'] }}:/root/model-converter/{{ output_name }}.tar.gz"
+    dest: "./downloads/{{ output_name }}.tar.gz"
+    mode: pull
+  delegate_to: converter_server
+
+- name: Extract model
+  unarchive:
+    src: "./downloads/{{ output_name }}.tar.gz"
+    dest: ./downloads/
+    remote_src: no
+
+- name: Display completion
+  debug:
+    msg:
+      - "Model downloaded successfully!"
+      - "Location: ./downloads/{{ output_name }}/"
+      - "Ready for NPU deployment!"

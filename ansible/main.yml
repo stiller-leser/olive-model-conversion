@@ -1,0 +1,4 @@
+---
+# Main unified playbook - works with any cloud provider
+- name: Convert model
+  import_playbook: convert-model.yml
