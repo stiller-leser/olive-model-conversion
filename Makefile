@@ -8,10 +8,9 @@ include envs/.env.sh
 help: ## Show this help message
 	@echo "Model Conversion Workflow"
 	@echo ""
-	@echo "Usage: make [target]"
-	@echo ""
 	@echo "Targets:"
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	| awk 'BEGIN {FS=":.*?## "}; {printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2}'
 
 build: ## Build the runner image
 	podman build -t model-converter-runner .
@@ -29,7 +28,7 @@ run-hetzner: ## Run full workflow on Hetzner (provision + convert + cleanup)
 		-e AGGRESSIVE_CLEANUP=$(AGGRESSIVE_CLEANUP) \
 		-e AUTO_CLEANUP=$(AUTO_CLEANUP) \
 		model-converter-runner \
-		/bin/bash -c "cd terraform/hetzner && tofu init && tofu apply -auto-approve -var='hetzner_token=$(HETZNER_TOKEN)' && sleep 15 && cd ../../ansible && ansible-playbook -i inventory.yml main.yml"
+		/bin/bash -c "cd terraform/hetzner && tofu init && tofu apply -auto-approve -var='hetzner_token=$(HETZNER_TOKEN)' && sleep 35 && cd ../../ansible && ansible-playbook -i inventory.yml main.yml"
 
 run-scaleway: ## Run full workflow on Scaleway (provision + convert + cleanup)
 	@echo "Starting Scaleway workflow..."
@@ -45,7 +44,7 @@ run-scaleway: ## Run full workflow on Scaleway (provision + convert + cleanup)
 		-e AGGRESSIVE_CLEANUP=$(AGGRESSIVE_CLEANUP) \
 		-e AUTO_CLEANUP=$(AUTO_CLEANUP) \
 		model-converter-runner \
-		/bin/bash -c "cd terraform/scaleway && tofu init && tofu apply -auto-approve -var='scaleway_access_key=$(SCALEWAY_ACCESS_KEY)' -var='scaleway_secret_key=$(SCALEWAY_SECRET_KEY)' -var='scaleway_organization_id=$(SCALEWAY_ORG)' && sleep 15 && cd ../../ansible && ansible-playbook -i inventory.yml main.yml"
+		/bin/bash -c "cd terraform/scaleway && tofu init && tofu apply -auto-approve -var='scaleway_access_key=$(SCALEWAY_ACCESS_KEY)' -var='scaleway_secret_key=$(SCALEWAY_SECRET_KEY)' -var='scaleway_organization_id=$(SCALEWAY_ORG)' && sleep 35 && cd ../../ansible && ansible-playbook -i inventory.yml main.yml"
 
 provision-hetzner: ## Only provision Hetzner server
 	podman run --rm -it \

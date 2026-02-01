@@ -49,11 +49,12 @@ RUN python -m pip install --no-cache-dir --upgrade pip
 # Install Olive and dependencies
 RUN echo "Installing Python packages..." && \
     pip install --no-cache-dir \
-    olive-ai[auto-opt] \
+    "olive-ai[auto-opt]==0.11.0" \
     huggingface_hub \
-    transformers \
+    "transformers==4.5.7" \
+    "transformers==2.10.0" \
     onnxruntime \
-    optimum[exporters,onnxruntime] \
+    "optimum[exporters,onnxruntime]" \
     accelerate \
     onnx && \
     echo "Python packages installed successfully"

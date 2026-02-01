@@ -3,3 +3,5 @@ ansible/ssh_keys/*
 *.tfstate*
 .terraform.lock.hcl
 .terraform/
+inventory.yml
+.ansible-retry

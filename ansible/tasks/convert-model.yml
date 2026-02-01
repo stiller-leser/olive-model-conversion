@@ -94,7 +94,7 @@
 
 - name: Display conversion output
   debug:
-    var: conversion_job
+    var: conversion_result
 
 - name: Check if conversion was successful
   stat:
